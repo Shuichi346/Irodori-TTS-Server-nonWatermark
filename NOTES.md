@@ -1,5 +1,21 @@
 # Notes
 
+## 2026-12-03 — Current compatible PyTorch dependency ranges
+
+The earlier server-side `torch<2.12.0` cap was unnecessarily restrictive: [TorchAudio 2.11 uses PyTorch's stable ABI and supports later PyTorch releases](https://docs.pytorch.org/audio/stable/installation.html), and [torchcodec 1.0 supports PyTorch >=2.11](https://github.com/meta-pytorch/torchcodec#compatibility-with-torch-versions). PyPI and the existing backend indexes were checked on 2026-12-03. Stable releases were PyTorch 2.15.0, TorchAudio 2.11.1, and torchcodec 1.0.0. Matching minor versions between PyTorch and TorchAudio are no longer required for this combination.
+
+The server now follows inference fork revision `968a3c705dbba68d7d16aa73826e3eea666aa716`: `torch>=2.11.0,<2.16.0`, `torchaudio>=2.11.0,<2.12.0`, and an explicit `torchcodec>=1.0.0,<1.1.0` dependency. The TorchAudio and torchcodec upper bounds cover their current stable release lines; widening them would permit unverified future releases. torchao stays at 0.18. Backend index selection remains intact. `uv.lock` selects PyTorch 2.15.0 on macOS/CPU, 2.11.0 on cu128, and 2.13.0 on ROCm 7.1. TorchAudio is 2.11.1 on macOS/CPU and 2.11.0 on the existing GPU indexes; torchcodec is 1.0.0 (CPU builds on Linux/Windows).
+
+A clean locked install on Python 3.13.15/macOS arm64 passed all 133 server tests and Ruff lint/format checks. Native TorchAudio save/load/resampling, TorchCodec decoding, all six server audio output formats, and the inference fork's INT8 quantization with a CPU forward pass succeeded. A small MPS linear inference and allocator cache release also succeeded with PyTorch 2.15.0. Locked sync dry-runs passed for Linux CPU/cu128/ROCm and Windows CPU/cu128. The nonWatermark Git origin/revision and absence of `silentcipher` were checked. Full TTS model synthesis, GPU quantization, Docker image builds, and Linux/Windows execution were not run.
+
+## 2026-12-03 — Upstream batching with the updated inference fork
+
+The server incorporates upstream revision `b3c34e1`. Batching stays opt-in (`IRODORI_MAX_BATCH_SIZE=1` by default). Compatible concurrent requests and non-streaming text chunks share a runtime call; SSE submits chunks sequentially. Failed batches retry requests individually, and the synthesis wait timeout covers the wait until the first chunk starts. The existing post-load MPS/accelerator cache release remains intact; periodic cache release counts a batch as one synthesis.
+
+`uv.lock` pins the updated nonWatermark inference revision `159b3adc4fc246965f3cc95290c87df5915b0abe`, which supplies `batch_compatibility_key` and `InferenceRuntime.synthesize_batch`. Its dependency requirements supersede the server's previous PyTorch 2.10 constraints. The server now uses the compatible PyTorch/torchaudio 2.11 series and torchao 0.18. Linux/Windows torchcodec uses the CPU index for audio I/O across all model backends. The obsolete `pytorch-triton-rocm` requirement was removed in line with the inference fork's backend declarations.
+
+Verification on macOS arm64 used Python 3.13.15 and uv 0.13.12 with a separate temporary environment. Locked CPU/macOS installation, `uv lock --check`, all 133 server tests, Ruff lint/format checks, and Linux x86-64 locked sync dry-runs for CPU, cu128, and ROCm passed. The installed inference origin/revision, batching API, codec watermark bypass, and absence of `silentcipher` from both the lock and environment were checked. Tests include concurrent HTTP requests sharing a batch, per-batch cache release, queue timeouts, cancellation, retry isolation, and SSE delivery. All three Docker Compose configurations validated with service env-file resolution disabled; the Docker daemon was unavailable, so image builds were not run. Actual model synthesis and Linux accelerator execution were not run.
+
 ## 2026-11-11 — Upstream sync and Python 3.13
 
 The server sync incorporates upstream revision `ce06beb`. Runtime loading releases the allocator cache before making the runtime available. On Apple Silicon it uses the MPS allocator API. On other active accelerators it uses PyTorch's shared accelerator API. CPU-only loads skip cache release. The periodic post-synthesis release remains independent.
