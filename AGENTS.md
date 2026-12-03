@@ -2,9 +2,14 @@
 
 Repository-specific maintenance instructions for this server fork.
 
-- Use `Shuichi346/Irodori-TTS-nonWatermark` as the `irodori-tts` Git dependency in `pyproject.toml`; preserve the fork's removal of audio watermark processing.
+- Use `Shuichi346/Irodori-TTS-nonWatermark` as the `irodori-tts` Git dependency in `pyproject.toml`; preserve the fork's removal of audio watermark processing. Do not reintroduce `silentcipher` or watermark post-processing during an upstream sync.
 - Regenerate `uv.lock` after changing dependency declarations and verify it with `uv lock --check`. Docker builds install dependencies with `uv sync --locked`.
-- Keep the minimum Python version in `pyproject.toml`, the default in `.python-version`, the Dockerfile base image, and the README requirements aligned when updating Python support.
+- Preserve Python 3.13 as the minimum and default: `requires-python = ">=3.13"` in `pyproject.toml`, `3.13` in `.python-version`, and `python:3.13-slim` in `Dockerfile`. Keep both READMEs aligned; do not lower or raise this baseline during an upstream sync without a requested Python support change.
 - Keep the `irodori_tts` import namespace. The Hugging Face model and codec repository identifiers are separate from the Git dependency and must not be renamed merely to match this fork.
 - See `NOTES.md` for the migration rationale and verification limits.
 - Preserve the inference library batching API (`batch_compatibility_key` and `InferenceRuntime.synthesize_batch`) when updating the locked nonWatermark revision. Keep server PyTorch/torchaudio constraints compatible with that revision; route Linux/Windows `torchcodec` wheels through the CPU index regardless of the model backend.
+- Preserve the dependency ranges in `pyproject.toml`: `torch>=2.11.0,<2.16.0`, `torchaudio>=2.11.0,<2.12.0`, and `torchcodec>=1.0.0,<1.1.0`; keep `torchao>=0.18.0,<0.19.0` in backend extras. Apply the PyTorch and TorchAudio ranges consistently to the base dependencies and all backend extras. Change these ranges only for a requested dependency update with compatibility evidence, not as a side effect of syncing upstream.
+- Keep uv as the installation and execution workflow. Document `uv sync --locked` with one backend extra, add `--extra dev` for development tools, and use `uv run --no-sync` after syncing to preserve the selected backend.
+- Preserve the `cpu`, `cu128`, and `rocm` backend source mappings. Do not force their locked PyTorch versions to match: the selected indexes provide different releases. TorchAudio 2.11 and torchcodec 1.0 support PyTorch >=2.11; do not narrow PyTorch to the TorchAudio minor version.
+- After dependency updates, verify the locked inference source/revision and absence of `silentcipher`, run the server tests and lint checks, and check locked sync plans for affected backend/platform combinations. Keep verification limits in `NOTES.md`.
+- Maintain `README.md` and `README_ja.md` together, including language links, setup commands, dependency ranges, configuration, and API behavior. Describe the current project; keep migration history and maintenance rationale in `CHANGELOG.md` and `NOTES.md`.

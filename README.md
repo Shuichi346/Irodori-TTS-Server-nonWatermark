@@ -1,3 +1,12 @@
+<table>
+  <thead>
+    <tr>
+      <th style="text-align:center"><a href="README_ja.md">日本語</a></th>
+      <th style="text-align:center"><a href="README.md">English</a></th>
+    </tr>
+  </thead>
+</table>
+
 # Irodori OpenAI TTS Server
 
 OpenAI Text-to-Speech API compatible server using [Irodori-TTS-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-nonWatermark), a fork of [Irodori-TTS](https://github.com/Aratako/Irodori-TTS) with audio watermark processing removed.
@@ -8,13 +17,11 @@ Standard requests return one complete audio response. Chunk-level Server-Sent Ev
 
 ## About this fork
 
-This repository, [Irodori-TTS-Server-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-Server-nonWatermark), is a fork of [Aratako/Irodori-TTS-Server](https://github.com/Aratako/Irodori-TTS-Server). It provides the OpenAI-compatible API server while using Shuichi346's [Irodori-TTS-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-nonWatermark) as its inference library.
+[Irodori-TTS-Server-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-Server-nonWatermark) is a fork of [Aratako/Irodori-TTS-Server](https://github.com/Aratako/Irodori-TTS-Server). It uses [Irodori-TTS-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-nonWatermark) for inference, without audio watermark processing or the `silentcipher` dependency.
 
-The inference fork removes the audio watermark processing stage and the `silentcipher` dependency, avoiding the work and dependencies associated with that stage. Inference speed has not been benchmarked in this server repository.
+The Python distribution and import names are `irodori-tts` and `irodori_tts`. Model weights, tokenizer assets, and codec assets use the Hugging Face repositories listed in the configuration.
 
-The Python package and import names remain `irodori-tts` and `irodori_tts`. Model weights, tokenizer assets, and codec assets continue to come from the existing Hugging Face repositories; switching the inference library does not require a different model checkpoint or API request format.
-
-The server follows the updated inference fork's dependency ranges:
+Dependency versions:
 
 | Package | Allowed range | Locked macOS / CPU version |
 | --- | --- | --- |
@@ -22,9 +29,9 @@ The server follows the updated inference fork's dependency ranges:
 | TorchAudio | `>=2.11.0,<2.12.0` | `2.11.1` |
 | torchcodec | `>=1.0.0,<1.1.0` | `1.0.0` |
 
-[TorchAudio 2.11 uses PyTorch's stable ABI](https://docs.pytorch.org/audio/stable/installation.html) and supports PyTorch 2.11 and later; it does not need to match PyTorch's minor version. [torchcodec 1.0 also supports PyTorch 2.11 and later](https://github.com/meta-pytorch/torchcodec#compatibility-with-torch-versions). torchao remains in the `>=0.18.0,<0.19.0` range for backend extras.
+[TorchAudio 2.11 uses PyTorch's stable ABI](https://docs.pytorch.org/audio/stable/installation.html) and supports PyTorch 2.11 and later; it does not need to match PyTorch's minor version. [torchcodec 1.0 also supports PyTorch 2.11 and later](https://github.com/meta-pytorch/torchcodec#compatibility-with-torch-versions). torchao uses the `>=0.18.0,<0.19.0` range for backend extras.
 
-The existing GPU indexes have different available PyTorch releases: the locked `cu128` backend uses `2.11.0`, and `rocm` (ROCm 7.1) uses `2.13.0`. Their TorchAudio wheels remain at `2.11.0`; CPU/macOS uses `2.11.1`. Linux/Windows audio I/O uses CPU torchcodec wheels for every model backend. Run the locked `uv sync` command below after updating this checkout to install the selected combination.
+The GPU backend indexes provide different PyTorch releases: the locked `cu128` backend uses `2.11.0`, and `rocm` (ROCm 7.1) uses `2.13.0`. Their TorchAudio wheels use `2.11.0`; CPU/macOS uses `2.11.1`. Linux/Windows audio I/O uses CPU torchcodec wheels for every model backend. Use the locked `uv sync` command below to install the selected combination.
 
 ## Features
 
@@ -35,6 +42,7 @@ The existing GPU indexes have different available PyTorch releases: the locked `
 - Response formats: `wav`, `mp3`, `flac`, `opus`, `aac`, `pcm`
 - Automatic long text chunking
 - Per-request dynamic LoRA adapter loading
+- Optional batching of compatible concurrent requests and non-streaming text chunks
 - Optional bearer token auth
 
 ## Requirements
@@ -43,7 +51,7 @@ For local Python:
 
 - Python 3.13 or later
 - uv
-- FFmpeg for compressed audio formats
+- FFmpeg with shared libraries for TorchCodec audio I/O, and the `ffmpeg` executable for compressed-format fallback
 
 For Docker:
 
@@ -103,8 +111,7 @@ IRODORI_HF_CHECKPOINT=Aratako/Irodori-TTS-v4.1-Small-MF
 
 The runtime selects the MeanFlow sampler automatically. Leave
 `IRODORI_DEFAULT_NUM_STEPS` unset to use the model default (RF: 40, MeanFlow: 4).
-If an existing `.env` sets it to `40`, remove or comment out that line to enable
-the model default. Request-level `num_steps` overrides the server default.
+Request-level `num_steps` overrides the server default.
 Inference-time CFG and Sway Sampling settings are ignored for MeanFlow checkpoints.
 
 ## Running
@@ -239,7 +246,7 @@ with client.audio.speech.with_streaming_response.create(
     response.stream_to_file("speech.wav")
 ```
 
-The SDK method name contains `streaming_response`, but this server still generates a complete response internally.
+This SDK example receives a complete audio response. Use `stream_format: "sse"` for chunk-level events.
 
 ### Voice Design
 
@@ -288,6 +295,10 @@ enabled by default.
 
 ## API
 
+### Authentication
+
+Set `IRODORI_API_KEY` in `.env` to require `Authorization: Bearer <key>` on `/v1` endpoints. Leave it unset to disable authentication. `/health` is available without a token. When using the OpenAI SDK, set `api_key` to the configured value.
+
 ### `GET /health`
 
 Returns server status and current configuration. This endpoint does not load the model.
@@ -321,7 +332,7 @@ Request fields:
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `model` | string | yes | Use `irodori-tts` unless you changed `IRODORI_MODEL_NAME`. |
-| `input` | string | yes | Text to synthesize. |
+| `input` | string | yes | Text to synthesize, from 1 to 4096 characters. |
 | `voice` | string or object | no | Voice ID, or `{ "id": "voice_id" }`. Uses `IRODORI_DEFAULT_VOICE` if omitted. |
 | `response_format` | string | no | `wav`, `mp3`, `flac`, `opus`, `aac`, or `pcm`. |
 | `speed` | number | no | Speaking speed, from `0.25` to `4.0`. Higher is faster; internally this is converted to an inverse duration scale. |
@@ -591,7 +602,7 @@ IRODORI_MAX_CONCURRENT_SYNTHESIS=1
 IRODORI_SYNTHESIS_WAIT_TIMEOUT=300
 ```
 
-If the model is still loading or no synthesis slot becomes available before the configured timeout, the server returns HTTP 503.
+Model loading uses `IRODORI_MODEL_LOAD_TIMEOUT`; waiting for synthesis uses `IRODORI_SYNTHESIS_WAIT_TIMEOUT`. A timeout returns HTTP 503 for a standard request, or an `error` event after an SSE response has started.
 
 ### Request Batching
 
@@ -608,7 +619,7 @@ When `IRODORI_MAX_BATCH_SIZE` is above `1`, queued requests with compatible samp
 
 Server defaults are configured with environment variables. For local runs and Docker Compose, copy `.env.example` to `.env` and edit it as needed.
 
-All environment variables use the `IRODORI_` prefix. Request fields override these defaults when the corresponding option is provided in the API request.
+Environment variables use the `IRODORI_` prefix. Common settings are listed below. Request fields override the corresponding inference defaults.
 
 | Variable | Default | Notes |
 | --- | --- | --- |
@@ -652,22 +663,19 @@ All environment variables use the `IRODORI_` prefix. Request fields override the
 
 ## Development
 
-Run tests:
+Install development tools with one backend extra (`cpu` for CPU or macOS MPS):
 
 ```bash
-uv run --extra dev pytest
+uv sync --locked --extra cpu --extra dev
 ```
 
-Run lint:
+Run checks using that environment:
 
 ```bash
-uv run --extra dev ruff check src tests
-```
-
-Run import/bytecode checks:
-
-```bash
-uv run python -m compileall src tests
+uv run --no-sync pytest
+uv run --no-sync ruff check src tests
+uv run --no-sync ruff format --check src tests
+uv run --no-sync python -m compileall src tests
 ```
 
 ## License

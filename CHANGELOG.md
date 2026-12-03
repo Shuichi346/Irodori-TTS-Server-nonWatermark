@@ -6,6 +6,7 @@
 
 - Synced upstream server revision `b3c34e1`, adding opt-in batching for compatible concurrent speech requests and non-streaming text chunks, queue timeouts, and isolated retries after batch failures.
 - Exposed batch size and wait settings through environment variables and the health endpoint; retained sequential chunk delivery for SSE responses.
+- Added a complete Japanese README and language navigation.
 
 ### Changed
 
@@ -13,6 +14,7 @@
 - Locked PyTorch 2.15.0 for macOS/CPU, 2.11.0 for CUDA 12.8, and 2.13.0 for ROCm 7.1, respecting each existing backend index.
 - Selected CPU torchcodec wheels on Linux/Windows for audio I/O and removed the obsolete `pytorch-triton-rocm` dependency.
 - Retained Python 3.13, locked uv installation, the nonWatermark inference source, and accelerator cache release after runtime loading.
+- Recorded upstream-sync maintenance constraints and aligned README setup, development commands, authentication, and API limits with the current implementation.
 
 ## 2026-11-11
 
