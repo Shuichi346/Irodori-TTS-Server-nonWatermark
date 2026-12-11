@@ -11,7 +11,9 @@
 
 音声ウォーターマーク処理を除いた [Irodori-TTS-nonWatermark](https://github.com/Shuichi346/Irodori-TTS-nonWatermark) を使用する、OpenAI Text-to-Speech API互換サーバーです。推論ライブラリのフォーク元は [Irodori-TTS](https://github.com/Aratako/Irodori-TTS) です。
 
-[Irodori-TTS-v4-Small](https://huggingface.co/Aratako/Irodori-TTS-v4-Small) を対象とし、ボイスクローニング、Voice Design、OpenAI形式の音声レスポンス、長文の自動分割に対応しています。
+[Irodori-TTS-v5-Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small) を対象とし、ボイスクローニング、Voice／Styleキャプション、インラインタグ、継続生成、OpenAI形式の音声レスポンス、長文の自動分割に対応しています。
+
+v5のチェックポイントのみ対応しています。既存クライアントは、以下のv5用リクエストフィールドを使用してください。
 
 通常のリクエストは、全体をまとめた音声を返します。長文では、チャンク単位のServer-Sent Events（SSE）も利用できます。
 
@@ -37,8 +39,10 @@ GPUバックエンドの配布先によって、使用するPyTorchのバージ�
 
 - OpenAI互換の `POST /v1/audio/speech`
 - ファイル、複数の音声・潜在表現クリップ、`voices.json`、HTTPアップロードによる参照音声の指定
-- キャプションによるVoice DesignとSpeaker Inversion
-- v4 Smallで合計120秒までの参照音声
+- VoiceキャプションによるVoice Design、Styleキャプション、Speaker Inversion
+- 自由形式・範囲指定タグと既存音声からの継続生成
+- 音声を生成しない長さ予測：`POST /v1/audio/speech/duration`
+- v5 Smallで合計120秒までの参照音声
 - 出力形式：`wav`、`mp3`、`flac`、`opus`、`aac`、`pcm`
 - 長文の自動分割
 - リクエストごとのLoRAアダプターの動的ロード
@@ -63,6 +67,8 @@ Apple Siliconでローカル推論を行う場合は、`cpu` extraを指定し�
 
 ## インストール
 
+**現在のv5セットアップ:** ロックはv5更新前の推論ライブラリを参照しています。更新済みの `Irodori-TTS-nonWatermark` を隣に置き、同期後に [ローカル推論のセットアップ](#ローカルのv5推論チェックアウトを使う場合) も実行してください。lockedインストールだけでは、このv5サーバーは起動できません。
+
 ロック済みのCPU／macOS用依存パッケージをインストールします。
 
 ```bash
@@ -84,7 +90,7 @@ PyTorchバックエンドのextraは同時に複数指定できません。`cu12
 
 バックエンドのextraを指定して同期した後は、以下の実行コマンドで `uv run --no-sync ...` を使用します。選択したバックエンドを指定せずに環境を再同期するのを防げます。
 
-モデルを初めてロードするとき、既定では [`Aratako/Irodori-TTS-v4-Small`](https://huggingface.co/Aratako/Irodori-TTS-v4-Small) と同梱のトークナイザーをHugging Faceからダウンロードします。ローカルのチェックポイントを使用する場合は、次を設定します。
+モデルを初めてロードするとき、既定では [`Aratako/Irodori-TTS-v5-Small`](https://huggingface.co/Aratako/Irodori-TTS-v5-Small) と同梱のトークナイザーをHugging Faceからダウンロードします。ローカルのチェックポイントを使用する場合は、次を設定します。
 
 ```bash
 IRODORI_CHECKPOINT=/path/to/model.safetensors
@@ -93,18 +99,31 @@ IRODORI_CHECKPOINT=/path/to/model.safetensors
 `IRODORI_HF_CHECKPOINT` には、Hugging Faceリポジトリ内のチェックポイントのサブフォルダーも指定できます。
 
 ```bash
-IRODORI_HF_CHECKPOINT=Aratako/Irodori-TTS-v4-Small-Quantized/int8-weight-only
+IRODORI_HF_CHECKPOINT=Aratako/Irodori-TTS-v5-Small-Quantized/int8-weight-only
 ```
 
-ローカルのv4チェックポイントでは、エクスポートした `tokenizer/` ディレクトリを `model.safetensors` の隣に置きます。バリアントごとのサブフォルダーにチェックポイントを分ける場合は、その親ディレクトリに置くこともできます。トークナイザーを同梱していないチェックポイントでは、チェックポイントのメタデータに記録されたトークナイザーリポジトリを使用します。
+ローカルのチェックポイントでは、エクスポートした `tokenizer/` を `model.safetensors` の隣に置きます。バリアントのサブフォルダーを使う場合は、その親にも置けます。
 
 MeanFlow推論を使用する場合は、次を設定します。
 
 ```bash
-IRODORI_HF_CHECKPOINT=Aratako/Irodori-TTS-v4.1-Small-MF
+IRODORI_HF_CHECKPOINT=Aratako/Irodori-TTS-v5-Small-MF
 ```
 
-ランタイムはMeanFlowサンプラーを自動選択します。`IRODORI_DEFAULT_NUM_STEPS` を未設定にすると、モデルの既定値（RF：40、MeanFlow：4）を使用します。リクエストの `num_steps` はサーバーの既定値より優先されます。MeanFlowチェックポイントでは、推論時のCFGとSway Samplingの設定は無視されます。
+ランタイムはMeanFlowサンプラーを自動選択します。`IRODORI_DEFAULT_NUM_STEPS` を未設定にすると、モデルの既定値（RF：40、MeanFlow：4）を使用します。リクエストの `num_steps` はサーバーの既定値より優先されます。MeanFlowチェックポイントでは、推論時のCFGとSway Samplingの設定は無視されます。公開済みのMeanFlowモデルはVoiceキャプションを受け付けません。
+
+### ローカルのv5推論チェックアウトを使う場合
+
+現在のロックは、公開済みのv5更新前の推論フォークを参照しています。`uv sync --locked` の後に、隣接する更新済みチェックアウトを同じ環境へインストールしてください。
+
+```bash
+uv pip install --no-deps --editable ../Irodori-TTS-nonWatermark
+uv run --no-sync python -m irodori_openai_tts --host 0.0.0.0 --port 8088
+```
+
+両リポジトリを隣に配置します。再同期するとロックされたGit版に戻るため、上記のeditableインストールを再実行します。旧APIのライブラリが入っている場合は、起動時に具体的な手順を表示して停止します。v5対応の再現可能なロック済み配布とDockerビルドには、推論フォークの更新を公開してからサーバーのロックを更新する必要があります。[NOTES.md](NOTES.md#2026-12-11--v5-integration-and-release-order) に手順を記載しています。
+
+**LoRAの制限:** サーバーのロックはPEFT 0.19.1とTorchAO 0.18.0を含みます。上記のeditableインストールは `--no-deps` のため、この組み合わせを変更しません。動的アダプターには互換性のあるPEFTが必要なため、現在のローカル構成ではLoRAアダプターを指定せず使用してください。詳細は [NOTES.md](NOTES.md#2026-12-11--v5-integration-and-release-order) を参照してください。
 
 ## 起動
 
@@ -126,6 +145,8 @@ curl http://localhost:8088/health
 ```
 
 ## Docker
+
+Dockerでの利用には、前述のv5推論フォークの公開とロック更新が必要です。現在のロックでは、起動可能なv5イメージになりません。
 
 Dockerfileの既定イメージは `python:3.13-slim` です。ロック済みの依存パッケージをインストールします。
 
@@ -240,11 +261,11 @@ with client.audio.speech.with_streaming_response.create(
 
 このSDKの例は、全体をまとめた音声レスポンスを受け取ります。チャンク単位のイベントを受け取るには、`stream_format: "sse"` を指定します。
 
-### Voice Design
+### キャプションとタグ
 
-Irodori-TTS-v4-Smallは、参照音声を使わないVoice Designと、キャプションで制御するボイスクローニングの両方に対応しています。
+v5では2つのキャプションを使います。**Voiceキャプション**は話者の声質を、**Styleキャプション**は話し方を指定します。Styleキャプションはどの話者入力にも併用でき、どちらも日本語・英語で記述できます。
 
-参照音声なしでVoice Designを行う場合は、組み込みの `none` を使用し、`irodori.caption` に声質や話し方を記述します。
+参照音声なしのVoice Designでは `voice: "none"` と `irodori.voice_caption` を指定します。
 
 ```bash
 curl http://localhost:8088/v1/audio/speech \
@@ -255,30 +276,53 @@ curl http://localhost:8088/v1/audio/speech \
     "voice": "none",
     "response_format": "wav",
     "irodori": {
-      "caption": "落ち着いた低めの女性の声。丁寧で穏やかな話し方。"
+      "voice_caption": "落ち着いた低めの女性の声。",
+      "style_caption": "丁寧で穏やかな話し方。"
     }
   }' \
   --output voice_design.wav
 ```
 
-キャプションで制御するボイスクローニングでは、登録済みの参照音声とキャプションを指定します。参照音声が話者の特徴を提供し、キャプションが声質や話し方を指定します。
+Voiceキャプションは参照音声と併用できません。Voiceキャプションを指定し `voice` を省略した場合は、`IRODORI_DEFAULT_VOICE` の代わりにキャプションを使います。
+
+クローンした声の話し方を制御する場合は、登録済み音声とStyleキャプションを組み合わせます。
 
 ```bash
 curl http://localhost:8088/v1/audio/speech \
   -H "Content-Type: application/json" \
   -d '{
     "model": "irodori-tts",
-    "input": "それでは、元気よく始めましょう！",
+    "input": "[cheerful, animated]それでは、元気よく始めましょう！",
     "voice": "alice",
     "response_format": "wav",
     "irodori": {
-      "caption": "明るく元気で、楽しそうな話し方。"
+      "style_caption": "明るく元気で、楽しそうな話し方。"
     }
   }' \
   --output styled_clone.wav
 ```
 
-`none` は `IRODORI_ALLOW_NO_REF_VOICE=true` のときに利用できます。この設定は既定で有効です。
+タグは `input` に記述します。`[soft breathy giggle]`、`[calm, matter-of-fact]` などの自由形式タグは英語で話し方や非言語音を指定します。`<whisper>`、`<emphasis>`、`<soft>`、`<fast>`、`<slow>`、`<stress>`、`<forceful>` は閉じタグまで適用されます。タグなしでは平坦な読みになりやすいため、詳細は [推論・制御ガイド](https://github.com/Aratako/Irodori-TTS/blob/main/docs/inference.md) を参照してください。
+
+### 継続生成
+
+既存音声の続きを生成する場合は、その音声と書き起こしを指定します。`input` には続きの本文だけを入れ、レスポンスも新しく生成した部分だけを返します。音声パスはサーバーから参照できるファイルを指定します。
+
+```json
+{
+  "model": "irodori-tts",
+  "input": "[pause]駅のホームで、彼女は何も言わずに手を振っていました。",
+  "voice": "none",
+  "irodori": {
+    "original_text": "[calm, reflective]あの日のことは、今でもよく覚えています。",
+    "continuation_wav": "voices/previous.wav"
+  }
+}
+```
+
+継続生成リクエストはチャンクに分割しません。
+
+`none` は `IRODORI_ALLOW_NO_REF_VOICE=true` のとき利用でき、既定で有効です。
 
 ## API
 
@@ -373,6 +417,7 @@ Irodori固有のオプションの例：
     "num_steps": 24,
     "cfg_scale_text": 3.0,
     "cfg_scale_speaker": 5.0,
+    "cfg_scale_tag": 5.0,
     "lora_adapter": "/models/adapters/speaker-a",
     "seed": 1234,
     "t_schedule_mode": "sway",
@@ -389,6 +434,9 @@ Irodori固有のオプションの例：
 | `seed` | 出力を再現するための固定乱数シード。 |
 | `cfg_scale_text` | テキストによるガイダンスの強さ。 |
 | `cfg_scale_speaker` | 話者・参照音声によるガイダンスの強さ。 |
+| `cfg_scale_voice` / `cfg_scale_style` | Voice／Styleキャプションのガイダンスの強さ。 |
+| `cfg_scale_tag` | テキスト中のタグのガイダンスの強さ。 |
+| `cfg_guidance_mode` | `independent` または `alternating`。 |
 | `lora_adapter` | このリクエスト用に動的ロードするPEFT LoRAアダプターのディレクトリ。ベースチェックポイントにはマージしません。 |
 | `t_schedule_mode` | サンプリングスケジュール。通常は `linear` または `sway`。 |
 | `sway_coeff` | `t_schedule_mode: "sway"` の場合のSwayスケジュール係数。 |
@@ -397,12 +445,38 @@ Irodori固有のオプションの例：
 | `first_sentence_chunk_min_chars` | 最初の文の分割にのみ使用する、空白以外の最小文字数（任意）。 |
 | `ref_wav` / `ref_latent` | 1つの参照音声、または計算済み潜在表現のパス。 |
 | `ref_wavs` / `ref_latents` | 参照ファイルのパスを順番に指定する配列。ランタイムが連結し、参照音声の長さ制限を適用します。単数形と複数形のフィールドは併用できません。 |
-| `max_ref_seconds` | 参照音声の長さ制限を上書きします。省略時はv4 Smallではチェックポイントの値である120秒、従来のチェックポイントでは30秒を使用します。 |
-| `caption` | キャプション対応Voice Designチェックポイントの声質・スタイルの説明。キャプション条件付けに対応しないチェックポイントでは無視されます。 |
-| `cfg_scale_caption` | キャプションによるガイダンスの強さ。 |
-| `max_caption_len` | キャプションの最大トークン長（任意）。 |
+| `max_ref_seconds` | 参照音声の長さ制限。省略時はチェックポイントの値（v5 Smallは120秒）を使用します。 |
+| `voice_caption` | 話者の声質。参照音声とは併用できません。 |
+| `style_caption` | 話し方。どの話者入力にも併用できます。 |
+| `original_text` / `continuation_wav` | 継続元の書き起こしと音声。音声の代わりに `continuation_latent` も指定できます。 |
+| `max_seconds` | 生成する長さの上限。省略時はチェックポイントの値（v5 Smallは60秒）を使用します。 |
+| `max_voice_len` / `max_style_len` | キャプションの最大トークン長。 |
 
-動的LoRAロードは、ランタイムのプロセスごとに行います。あるアダプターへの最初のリクエストでメモリにロードし、その後のリクエストではキャッシュを再利用します。アダプターのロード後にベースモデルで実行するには、`lora_adapter` を省略するか、`null`、`"none"`、`"base"` を指定します。動的LoRAは `IRODORI_COMPILE_MODEL=true` と併用できません。
+`caption`、`cfg_scale_caption`、`max_caption_len`、`cfg_scale`、`joint` ガイダンスは受け付けません。v5用フィールドを使用してください。
+
+動的LoRAには [現在の依存関係の制限](#ローカルのv5推論チェックアウトを使う場合) の解消が必要です。ランタイムのプロセスごとにロードし、同じアダプターを再利用します。ベースモデルを使う場合は `lora_adapter` を省略するか、`null`、`"none"`、`"base"` を指定します。
+
+### `POST /v1/audio/speech/duration`
+
+音声を生成せず、同じ `/v1/audio/speech` リクエストが生成する長さを予測します。本文は音声合成と同じです。`response_format` と `stream_format` は無視します。
+
+```bash
+curl http://localhost:8088/v1/audio/speech/duration \
+  -H "Content-Type: application/json" \
+  -d '{"model":"irodori-tts","input":"[calm, measured narration]本日は、ご来店いただき、ありがとうございます。","voice":"none"}'
+```
+
+```json
+{
+  "object": "audio.speech.duration",
+  "seconds": 5.52,
+  "chunks": [
+    {"text": "[calm, measured narration]本日は、ご来店いただき、ありがとうございます。", "seconds": 5.52}
+  ]
+}
+```
+
+`seconds` は合計秒数、`chunks` は[長文の分割](#長文の分割)と同じ各チャンクの予測です。テキスト、キャプション、参照音声、`speed`、`duration_scale` に従います。継続生成では新しい部分の長さです。合成音声は末尾の無音を除くため、予測より短くなることがあります。
 
 ### 音声の管理
 
@@ -495,7 +569,7 @@ curl http://localhost:8088/v1/audio/voices \
 
 ## 長い参照音声
 
-Irodori-TTS-v4-Smallは、合計120秒までの参照音声を受け付けます。`irodori.ref_wavs` に複数のクリップを使用する順に指定します。パスはサーバープロセスから参照できるファイルを指定し、Dockerではコンテナ内のパスを使用します。
+Irodori-TTS-v5-Smallは、合計120秒までの参照音声を受け付けます。`irodori.ref_wavs` に複数のクリップを使用する順に指定します。パスはサーバープロセスから参照できるファイルを指定し、Dockerではコンテナ内のパスを使用します。
 
 ```json
 {
@@ -511,9 +585,9 @@ Irodori-TTS-v4-Smallは、合計120秒までの参照音声を受け付けます
 }
 ```
 
-各クリップを個別にエンコードし、指定順に連結して、チェックポイントの参照音声の長さ制限で切り詰めます。v4 Smallは短いクリップを連結して学習しているため、長い参照音声を使う場合は、同じ話者を代表する複数のクリップを指定する方法が推奨されます。1本の長い録音も受け付けますが、主な学習データの構成とは異なるため、その動作は十分に確立されていません。
+各クリップを個別にエンコードし、指定順に連結して、チェックポイントの参照音声の長さ制限で切り詰めます。v5 Smallは短いクリップを連結して学習しているため、長い参照音声を使う場合は、同じ話者を代表する複数のクリップを指定する方法が推奨されます。1本の長い録音も受け付けますが、主な学習データの構成とは異なるため、その動作は十分に確立されていません。
 
-`ref_latents` でも、計算済み潜在表現ファイルを同じように順番に指定できます。同じリクエスト内で、音声と潜在表現の参照、または単数形と複数形のフィールドを混在させないでください。`irodori.max_ref_seconds` は、長さ制限を明示的に上書きする場合に設定します。省略時はチェックポイントのメタデータを使用し、従来のチェックポイントでは30秒を使用します。
+`ref_latents` でも、計算済み潜在表現ファイルを同じように順番に指定できます。同じリクエスト内で、音声と潜在表現の参照、または単数形と複数形のフィールドを混在させないでください。`irodori.max_ref_seconds` は、長さ制限を明示的に上書きする場合に設定します。省略時はチェックポイントに記録された上限を使用します。
 
 ## 長文の分割
 
@@ -523,6 +597,8 @@ Irodori-TTS-v4-Smallは、合計120秒までの参照音声を受け付けます
 
 - 現在のチャンクに、空白以外の文字が `chunk_min_chars` 以上ある
 - 現在の文字が句読点または改行である
+
+`[...]` 内では分割しません。範囲指定タグが分割位置をまたぐ場合は、各チャンクの末尾で閉じて次の先頭で開き直します。タグは文字数に数えません。先頭の自由形式タグは後続チャンクに引き継がれないため、必要な位置で繰り返すか、分割を無効にしてください（1回最大60秒）。
 
 `irodori.first_sentence_chunk_min_chars` を指定すると、最初の文だけ小さな閾値で分割できます。2文目以降は通常の `chunk_min_chars` を使用します。
 
@@ -538,13 +614,13 @@ Irodori-TTS-v4-Smallは、合計120秒までの参照音声を受け付けます
   "response_format": "wav",
   "irodori": {
     "chunking_enabled": true,
-    "chunk_min_chars": 80,
+    "chunk_min_chars": 150,
     "first_sentence_chunk_min_chars": 1
   }
 }
 ```
 
-`irodori.seconds` を指定すると、その固定の長さがリクエスト全体に適用されるため、分割を行いません。
+`irodori.seconds` を指定すると、その固定の長さがリクエスト全体に適用されるため、分割を行いません。継続生成リクエストも分割しません。
 
 ## リクエストキュー
 
@@ -583,15 +659,13 @@ IRODORI_BATCH_WAIT_MS=20
 | `IRODORI_TTS_BACKEND` | `cu128` | Dockerビルドのバックエンド：`cu128`、`rocm`、`cpu`。 |
 | `IRODORI_API_KEY` | 未設定 | 任意のBearerトークン。 |
 | `IRODORI_MODEL_NAME` | `irodori-tts` | リクエストで使用するモデルID。 |
-| `IRODORI_HF_CHECKPOINT` | `Aratako/Irodori-TTS-v4-Small` | `model.safetensors` と、任意で同梱のトークナイザーを含むHugging Faceリポジトリ、または `repo/subfolder`。 |
+| `IRODORI_HF_CHECKPOINT` | `Aratako/Irodori-TTS-v5-Small` | `model.safetensors` と、任意で同梱のトークナイザーを含むHugging Faceリポジトリ、または `repo/subfolder`。 |
 | `IRODORI_CHECKPOINT` | 未設定 | ローカルのチェックポイントのパス。`IRODORI_HF_CHECKPOINT` より優先します。同梱の `tokenizer/` はチェックポイントの隣、またはバリアントのサブフォルダーの親に置きます。 |
 | `IRODORI_CODEC_REPO` | `Aratako/Semantic-DACVAE-Japanese-32dim` | DACVAEコーデックのリポジトリまたはパス。 |
 | `IRODORI_MODEL_DEVICE` | `auto` | `auto`、`cuda`、`mps`、`cpu`。 |
 | `IRODORI_CODEC_DEVICE` | `auto` | `auto`、`cuda`、`mps`、`cpu`。 |
 | `IRODORI_MODEL_PRECISION` | `fp32` | `fp32` または `bf16`。 |
 | `IRODORI_CODEC_PRECISION` | `fp32` | `fp32` または `bf16`。 |
-| `IRODORI_COMPILE_MODEL` | `false` | 主要な推論メソッドで `torch.compile` を有効にします。動的LoRAアダプターを使用する場合は無効にします。 |
-| `IRODORI_COMPILE_DYNAMIC` | `false` | `torch.compile` に `dynamic=True` を指定します。 |
 | `IRODORI_PRELOAD` | `false` | サーバー起動時にモデルをロードします。 |
 | `IRODORI_MODEL_LOAD_TIMEOUT` | `300` | モデルのロードを待つ秒数。 |
 | `IRODORI_MAX_CONCURRENT_SYNTHESIS` | `1` | 同時に実行する音声合成ジョブの上限。 |
@@ -610,10 +684,14 @@ IRODORI_BATCH_WAIT_MS=20
 | `IRODORI_DEFAULT_DURATION_SCALE` | `1.0` | 既定の長さの倍率。 |
 | `IRODORI_DEFAULT_CFG_SCALE_TEXT` | `3.0` | 既定のテキストCFGスケール。 |
 | `IRODORI_DEFAULT_CFG_SCALE_SPEAKER` | `5.0` | 既定の話者CFGスケール。 |
-| `IRODORI_DEFAULT_CFG_GUIDANCE_MODE` | `independent` | 既定のCFGガイダンスモード。 |
-| `IRODORI_DEFAULT_MAX_REF_SECONDS` | 未設定 | 参照音声の長さ制限の上書き。未設定時はチェックポイントのメタデータを使用します。v4 Smallでは120秒、従来のチェックポイントでは30秒です。 |
+| `IRODORI_DEFAULT_CFG_SCALE_VOICE` | `3.0` | VoiceキャプションのCFGスケール。 |
+| `IRODORI_DEFAULT_CFG_SCALE_STYLE` | `5.0` | StyleキャプションのCFGスケール。 |
+| `IRODORI_DEFAULT_CFG_SCALE_TAG` | `5.0` | テキスト中のタグのCFGスケール。 |
+| `IRODORI_DEFAULT_CFG_GUIDANCE_MODE` | `independent` | `independent` または `alternating`。 |
+| `IRODORI_DEFAULT_MAX_SECONDS` | 未設定 | 生成の最大秒数。未設定時はチェックポイントの上限（v5 Smallは60秒）。 |
+| `IRODORI_DEFAULT_MAX_REF_SECONDS` | 未設定 | 参照音声の長さ制限の上書き。未設定時はチェックポイントの上限（v5 Smallは120秒）を使用します。 |
 | `IRODORI_DEFAULT_CHUNKING_ENABLED` | `true` | 句読点を考慮した分割を既定で有効にします。 |
-| `IRODORI_DEFAULT_CHUNK_MIN_CHARS` | `80` | 分割位置として採用するために必要な、空白以外の最小文字数。 |
+| `IRODORI_DEFAULT_CHUNK_MIN_CHARS` | `150` | 分割位置として採用するために必要な、空白以外の最小文字数。 |
 | `IRODORI_DEFAULT_FIRST_SENTENCE_CHUNK_MIN_CHARS` | 未設定 | 最初の文の分割に必要な、空白以外の最小文字数。未設定時は通常の `chunk_min_chars` の動作を使用します。 |
 
 ## 開発
@@ -639,5 +717,5 @@ uv run --no-sync python -m compileall src tests
 
 モデルの重みとコーデックのアセットは別途配布されています。ライセンスと利用条件は、Hugging Faceのモデルカードを確認してください。
 
-- [Aratako/Irodori-TTS-v4-Small](https://huggingface.co/Aratako/Irodori-TTS-v4-Small)
+- [Aratako/Irodori-TTS-v5-Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)
 - [Aratako/Semantic-DACVAE-Japanese-32dim](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim)

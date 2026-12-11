@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-11
+
+### Changed
+
+- Integrated upstream server `274f55f` for Irodori-TTS v5: separate Voice/Style captions, tag guidance, continuation, checkpoint-based duration bounds, and tag-aware text splitting.
+- Set the default checkpoint to v5 Small and the default chunk threshold to 150 characters; removed compile options and rejected obsolete v4 request options.
+- Preserved watermark-free inference, Python 3.13, existing dependency ranges/backend sources, batching, and MPS cache release.
+- Added an explicit startup check for the v5 inference API and documented the local editable setup. The release lock still awaits publication of the updated inference fork.
+- Clarified the required local v5 setup, the unavailable locked/Docker deployment, and the unresolved LoRA dependency limit in both READMEs and maintenance notes.
+
+### Added
+
+- Added `POST /v1/audio/speech/duration` for length prediction without synthesis.
+
 ## 2026-12-03
 
 ### Added

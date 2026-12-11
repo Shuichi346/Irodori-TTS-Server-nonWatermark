@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from dataclasses import fields
 from pathlib import Path
 
 import torch
@@ -10,6 +11,7 @@ import torch
 from irodori_tts.inference_runtime import (
     InferenceRuntime,
     RuntimeKey,
+    SamplingRequest,
     default_runtime_device,
     download_hf_checkpoint,
 )
@@ -17,6 +19,22 @@ from irodori_tts.inference_runtime import (
 from .config import Settings
 
 logger = logging.getLogger(__name__)
+
+
+def require_v5_runtime() -> None:
+    """Reject a stale inference installation before accepting v5 API requests."""
+    required_fields = {"voice_caption", "style_caption", "continuation_wav", "cfg_scale_tag"}
+    if required_fields <= {field.name for field in fields(SamplingRequest)} and callable(
+        getattr(InferenceRuntime, "predict_seconds", None)
+    ):
+        return
+    raise RuntimeError(
+        "This server requires the v5 nonWatermark inference library. "
+        "From this server checkout, install the updated sibling checkout with "
+        "`uv pip install --no-deps --editable ../Irodori-TTS-nonWatermark`, "
+        "then start with `uv run --no-sync python -m irodori_openai_tts`. "
+        "A locked release requires publishing the updated inference fork and updating uv.lock."
+    )
 
 
 class RuntimeLoadTimeoutError(RuntimeError):
@@ -57,8 +75,6 @@ class RuntimeManager:
                         codec_precision=str(self.settings.codec_precision),
                         codec_deterministic_encode=bool(self.settings.codec_deterministic_encode),
                         codec_deterministic_decode=bool(self.settings.codec_deterministic_decode),
-                        compile_model=bool(self.settings.compile_model),
-                        compile_dynamic=bool(self.settings.compile_dynamic),
                     )
                 )
                 _release_load_cache(runtime)

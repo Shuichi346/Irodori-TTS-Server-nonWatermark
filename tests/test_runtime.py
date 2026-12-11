@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import pytest
@@ -144,3 +145,20 @@ def test_runtime_releases_loading_cache_before_serving(
     assert manager.get() is loaded
     expected = ["loaded"] if expected_cache is None else ["loaded", expected_cache]
     assert events == expected
+
+
+def test_runtime_requires_v5_request_fields(monkeypatch):
+    @dataclass
+    class OldRequest:
+        text: str
+        caption: str | None = None
+
+    monkeypatch.setattr(runtime_module, "SamplingRequest", OldRequest)
+    with pytest.raises(RuntimeError, match="uv pip install --no-deps --editable"):
+        runtime_module.require_v5_runtime()
+
+
+def test_runtime_requires_duration_prediction(monkeypatch):
+    monkeypatch.setattr(runtime_module, "InferenceRuntime", SimpleNamespace())
+    with pytest.raises(RuntimeError, match="requires the v5 nonWatermark"):
+        runtime_module.require_v5_runtime()
