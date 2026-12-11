@@ -30,10 +30,9 @@ def require_v5_runtime() -> None:
         return
     raise RuntimeError(
         "This server requires the v5 nonWatermark inference library. "
-        "From this server checkout, install the updated sibling checkout with "
-        "`uv pip install --no-deps --editable ../Irodori-TTS-nonWatermark`, "
-        "then start with `uv run --no-sync python -m irodori_openai_tts`. "
-        "A locked release requires publishing the updated inference fork and updating uv.lock."
+        "From this server checkout, install the locked inference library with "
+        "`uv sync --locked --python 3.13 --extra cpu`, "
+        "then start with `uv run --no-sync python -m irodori_openai_tts`."
     )
 
 

@@ -67,7 +67,7 @@ Apple Siliconでローカル推論を行う場合は、`cpu` extraを指定し�
 
 ## インストール
 
-**現在のv5セットアップ:** ロックはv5更新前の推論ライブラリを参照しています。更新済みの `Irodori-TTS-nonWatermark` を隣に置き、同期後に [ローカル推論のセットアップ](#ローカルのv5推論チェックアウトを使う場合) も実行してください。lockedインストールだけでは、このv5サーバーは起動できません。
+ロックには公開済みのv5 nonWatermark推論ライブラリが含まれます。以下の通常の同期コマンドで導入でき、隣接する本体チェックアウトやeditableインストールは不要です。
 
 ロック済みのCPU／macOS用依存パッケージをインストールします。
 
@@ -112,18 +112,9 @@ IRODORI_HF_CHECKPOINT=Aratako/Irodori-TTS-v5-Small-MF
 
 ランタイムはMeanFlowサンプラーを自動選択します。`IRODORI_DEFAULT_NUM_STEPS` を未設定にすると、モデルの既定値（RF：40、MeanFlow：4）を使用します。リクエストの `num_steps` はサーバーの既定値より優先されます。MeanFlowチェックポイントでは、推論時のCFGとSway Samplingの設定は無視されます。公開済みのMeanFlowモデルはVoiceキャプションを受け付けません。
 
-### ローカルのv5推論チェックアウトを使う場合
+### LoRAの依存関係の制限
 
-現在のロックは、公開済みのv5更新前の推論フォークを参照しています。`uv sync --locked` の後に、隣接する更新済みチェックアウトを同じ環境へインストールしてください。
-
-```bash
-uv pip install --no-deps --editable ../Irodori-TTS-nonWatermark
-uv run --no-sync python -m irodori_openai_tts --host 0.0.0.0 --port 8088
-```
-
-両リポジトリを隣に配置します。再同期するとロックされたGit版に戻るため、上記のeditableインストールを再実行します。旧APIのライブラリが入っている場合は、起動時に具体的な手順を表示して停止します。v5対応の再現可能なロック済み配布とDockerビルドには、推論フォークの更新を公開してからサーバーのロックを更新する必要があります。[NOTES.md](NOTES.md#2026-12-11--v5-integration-and-release-order) に手順を記載しています。
-
-**LoRAの制限:** サーバーのロックはPEFT 0.19.1とTorchAO 0.18.0を含みます。上記のeditableインストールは `--no-deps` のため、この組み合わせを変更しません。動的アダプターには互換性のあるPEFTが必要なため、現在のローカル構成ではLoRAアダプターを指定せず使用してください。詳細は [NOTES.md](NOTES.md#2026-12-11--v5-integration-and-release-order) を参照してください。
+サーバーのロックはPEFT 0.19.1とTorchAO 0.18.0を含みます。動的アダプターには互換性のあるPEFTが必要なため、現在の構成ではLoRAアダプターを指定せず使用してください。詳細は [NOTES.md](NOTES.md#2026-12-11--v5-integration-and-release-order) を参照してください。
 
 ## 起動
 
@@ -145,8 +136,6 @@ curl http://localhost:8088/health
 ```
 
 ## Docker
-
-Dockerでの利用には、前述のv5推論フォークの公開とロック更新が必要です。現在のロックでは、起動可能なv5イメージになりません。
 
 Dockerfileの既定イメージは `python:3.13-slim` です。ロック済みの依存パッケージをインストールします。
 
@@ -454,7 +443,7 @@ Irodori固有のオプションの例：
 
 `caption`、`cfg_scale_caption`、`max_caption_len`、`cfg_scale`、`joint` ガイダンスは受け付けません。v5用フィールドを使用してください。
 
-動的LoRAには [現在の依存関係の制限](#ローカルのv5推論チェックアウトを使う場合) の解消が必要です。ランタイムのプロセスごとにロードし、同じアダプターを再利用します。ベースモデルを使う場合は `lora_adapter` を省略するか、`null`、`"none"`、`"base"` を指定します。
+動的LoRAには [現在の依存関係の制限](#loraの依存関係の制限) の解消が必要です。ランタイムのプロセスごとにロードし、同じアダプターを再利用します。ベースモデルを使う場合は `lora_adapter` を省略するか、`null`、`"none"`、`"base"` を指定します。
 
 ### `POST /v1/audio/speech/duration`
 

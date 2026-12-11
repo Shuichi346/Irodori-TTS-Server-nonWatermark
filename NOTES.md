@@ -10,44 +10,37 @@ MPS/accelerator load-cache release and concurrent-request batching regression te
 The app checks the installed request fields and `predict_seconds` at startup so a stale
 v4 library produces an actionable setup error before requests are accepted.
 
-The source declaration and `uv.lock` deliberately still identify
-`Shuichi346/Irodori-TTS-nonWatermark` at published revision
-`968a3c705dbba68d7d16aa73826e3eea666aa716`. That revision predates v5. An uncommitted
-working tree cannot supply a reproducible remote Git revision, and commits and pushes are
-performed manually by the user. The lock is internally consistent but does **not** yet
-produce a deployable v5 server on a clean checkout. Docker installs this lock and likewise
-requires the publication step below. Do not change the source to upstream or fabricate a
-revision to bypass this dependency.
+The inference fork is published as `68f0ff6aa959e7eb2165b301243f44b56d4946f5`.
+`uv.lock` now pins that v5 revision from
+`Shuichi346/Irodori-TTS-nonWatermark`; every other package version is unchanged.
+Standard `uv sync --locked --python 3.13 --extra cpu` installs the published Git
+distribution, including `irodori_tts.training`, without a sibling checkout or an editable
+override. Docker also consumes this updated lock; an image build itself has not been tested.
+The startup guard recommends the same locked sync if an old installation remains.
 
-For local use, keep both updated repositories next to each other. From the server folder:
+PEFT 0.19.1 and TorchAO 0.18.0 remain locked. A compatible PEFT version is still required
+for runtime LoRA adapters. The temporary PEFT 0.21.0 candidate passed the core LoRA checks,
+but that dependency correction is not applied. The server tests substitute synthesis and
+do not validate real adapter loading.
 
-```bash
-uv sync --locked --python 3.13 --extra cpu --extra dev
-uv pip install --no-deps --editable ../Irodori-TTS-nonWatermark
-uv run --no-sync python -m irodori_openai_tts --host 0.0.0.0 --port 8088
-```
+To update the inference dependency again, publish the core revision first, run
+`uv lock --upgrade-package irodori-tts --python 3.13`, verify its nonWatermark origin and
+revision, review unrelated package churn, then run locked sync, tests and lint before the
+user publishes the server lock. A local editable override is not release verification.
 
-The editable install uses the current core sources without changing the Git declaration
-or lock. `uv sync` restores the locked Git distribution, so repeat the editable install
-if syncing again. `--no-deps` preserves the locked backend stack; the server lock already
-provides Gradio 6.14. It also retains PEFT 0.19.1 with TorchAO 0.18.0, so the editable
-override does not establish LoRA compatibility. The core verification found that the older
-PEFT TorchAO dispatcher imports a removed tensor class; a temporary PEFT 0.21.0 candidate
-passed the core LoRA checks, but that dependency correction is not yet applied. Keep
-local requests free of LoRA adapters until the correction is approved and verified.
-The 155 server tests substitute synthesis and cannot validate real adapter loading.
+Locked-install verification after this refresh used Python 3.13.11 and PyTorch 2.15.0.
+The installed distribution's `direct_url.json` identifies the published v5 Git revision,
+rather than a local editable directory. The v5 request/batch/duration APIs, training
+subpackage, DACVAE mono passthrough and absence of SilentCipher were checked. All 155 server
+tests and Ruff lint/format passed with that installed Git distribution. Normal localhost
+startup returned HTTP 200 for health and OpenAPI, with the v5 duration endpoint present.
+The native macOS locked sync plan required no further changes. Locked sync dry-runs also
+passed for Linux CPU/cu128/ROCm and Windows CPU/cu128. These are install plans, not
+execution on those systems. A generic `aarch64-apple-darwin` simulation defaults to macOS
+13 and rejects PyTorch's macOS 14+ wheel; the actual macOS 26 environment installed and
+validated successfully.
 
-Release order:
-
-1. Manually commit and push the v5 inference fork first.
-2. In this server checkout, run `uv lock --upgrade-package irodori-tts --python 3.13`.
-3. Check that `uv.lock` now points to that published nonWatermark revision and contains no
-   `silentcipher`; review dependency changes before accepting them.
-4. Run `uv sync --locked --python 3.13 --extra cpu --extra dev`, `uv lock --check`,
-   `uv run --no-sync pytest`, and the Ruff checks listed in the README.
-5. Manually commit and push the server update, including its refreshed lock.
-
-Verification used a fresh locked CPU install with Python 3.13.11, PyTorch 2.15.0,
+The initial integration verification used a fresh locked CPU install with Python 3.13.11, PyTorch 2.15.0,
 TorchAudio 2.11.1, TorchCodec 1.0.0, and the local v5 core installed editable afterward.
 All 155 server tests passed, including v5 fields, removed-option errors, tag-safe chunking,
 continuation, duration predictions, batching and MPS allocator mocks. Ruff lint/format,

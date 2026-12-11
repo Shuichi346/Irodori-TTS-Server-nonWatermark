@@ -154,7 +154,7 @@ def test_runtime_requires_v5_request_fields(monkeypatch):
         caption: str | None = None
 
     monkeypatch.setattr(runtime_module, "SamplingRequest", OldRequest)
-    with pytest.raises(RuntimeError, match="uv pip install --no-deps --editable"):
+    with pytest.raises(RuntimeError, match="uv sync --locked --python 3.13 --extra cpu"):
         runtime_module.require_v5_runtime()
 
 

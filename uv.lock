@@ -1276,7 +1276,7 @@ wheels = [
 [[package]]
 name = "irodori-tts"
 version = "0.1.0"
-source = { git = "https://github.com/Shuichi346/Irodori-TTS-nonWatermark.git#968a3c705dbba68d7d16aa73826e3eea666aa716" }
+source = { git = "https://github.com/Shuichi346/Irodori-TTS-nonWatermark.git#68f0ff6aa959e7eb2165b301243f44b56d4946f5" }
 dependencies = [
     { name = "dacvae" },
     { name = "datasets" },

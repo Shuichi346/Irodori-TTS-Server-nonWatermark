@@ -67,7 +67,7 @@ For local inference on Apple Silicon, use the macOS PyTorch wheels via the `cpu`
 
 ## Installation
 
-**Current v5 setup:** the lock still selects the pre-v5 inference library. Keep the updated `Irodori-TTS-nonWatermark` checkout beside this repository and complete the [local inference setup](#using-the-local-v5-inference-checkout) after syncing. A locked install by itself cannot start this v5 server.
+The lock includes the published v5 nonWatermark inference library. The standard sync command below installs it; no sibling checkout or editable install is required.
 
 Install the locked CPU/macOS dependencies:
 
@@ -117,23 +117,9 @@ The runtime selects the MeanFlow sampler automatically. Leave
 Request-level `num_steps` overrides the server default.
 Inference-time CFG and Sway Sampling settings are ignored for MeanFlow checkpoints. The released MeanFlow model does not accept a Voice caption.
 
-### Using the local v5 inference checkout
+### LoRA dependency limitation
 
-The committed lock currently resolves the published inference fork before v5. After any
-`uv sync --locked`, install the updated sibling checkout into the same environment:
-
-```bash
-uv pip install --no-deps --editable ../Irodori-TTS-nonWatermark
-uv run --no-sync python -m irodori_openai_tts --host 0.0.0.0 --port 8088
-```
-
-Keep both checkouts side by side and use the updated inference checkout. A later sync
-restores the locked Git dependency, so repeat the editable install afterward. The server
-stops with an explicit setup message if the installed library still has the old API.
-A reproducible v5 locked release and Docker build require publishing the inference update
-and refreshing this server's lock first; see [NOTES.md](NOTES.md#2026-12-11--v5-integration-and-release-order).
-
-**LoRA limitation:** the server lock contains PEFT 0.19.1 with TorchAO 0.18.0. The editable install above uses `--no-deps` and leaves that combination unchanged; a compatible PEFT dependency is required for dynamic adapters. Use the current local setup without a LoRA adapter; see [NOTES.md](NOTES.md#2026-12-11--v5-integration-and-release-order).
+The server lock contains PEFT 0.19.1 with TorchAO 0.18.0. A compatible PEFT dependency is required for dynamic adapters. Use the current setup without a LoRA adapter; see [NOTES.md](NOTES.md#2026-12-11--v5-integration-and-release-order).
 
 ## Running
 
@@ -155,8 +141,6 @@ curl http://localhost:8088/health
 ```
 
 ## Docker
-
-Docker deployment requires the v5 inference publication and lock update described above. The current lock does not provide a runnable v5 image.
 
 The Dockerfile defaults to `python:3.13-slim` and installs the locked dependencies.
 
@@ -484,7 +468,7 @@ Common `irodori` options:
 
 Options of earlier versions that v5 no longer has (`caption`, `cfg_scale_caption`, `max_caption_len`, `cfg_scale`, and the `joint` guidance mode) are rejected with an error that names the replacement.
 
-Dynamic LoRA requires resolution of the [current dependency limitation](#using-the-local-v5-inference-checkout). Loading is per runtime process. The first request for an adapter loads it into memory; later requests for the same adapter reuse the cached adapter. To run the base model after an adapter has been loaded, omit `lora_adapter` or set it to `null`, `"none"`, or `"base"`.
+Dynamic LoRA requires resolution of the [current dependency limitation](#lora-dependency-limitation). Loading is per runtime process. The first request for an adapter loads it into memory; later requests for the same adapter reuse the cached adapter. To run the base model after an adapter has been loaded, omit `lora_adapter` or set it to `null`, `"none"`, or `"base"`.
 
 ### `POST /v1/audio/speech/duration`
 
