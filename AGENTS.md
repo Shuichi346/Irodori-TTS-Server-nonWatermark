@@ -17,3 +17,4 @@ Repository-specific maintenance instructions for this server fork.
 - Preserve tag-aware chunking and the `POST /v1/audio/speech/duration` contract in `src/irodori_openai_tts/app.py`; cover changes in `tests/test_api.py`.
 - Preserve post-load MPS/accelerator cache release in `src/irodori_openai_tts/runtime.py` and its regression coverage in `tests/test_runtime.py`.
 - Verify that a release lock names a published v5 nonWatermark core revision before documenting locked or Docker deployment as ready. A local editable override does not update the Git lock; see the 2026-12-11 release-order notes.
+- Keep the direct PEFT requirement compatible with TorchAO 0.18 (minimum PEFT 0.21.0); the published inference revision can have an older minimum. Check actual adapter loading as well as mocked API tests when changing this pair. See the 2026-12-11 notes.

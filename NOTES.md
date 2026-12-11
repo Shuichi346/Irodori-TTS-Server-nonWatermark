@@ -12,16 +12,29 @@ v4 library produces an actionable setup error before requests are accepted.
 
 The inference fork is published as `68f0ff6aa959e7eb2165b301243f44b56d4946f5`.
 `uv.lock` now pins that v5 revision from
-`Shuichi346/Irodori-TTS-nonWatermark`; every other package version is unchanged.
+`Shuichi346/Irodori-TTS-nonWatermark`; the subsequent PEFT update is the only other package version change.
 Standard `uv sync --locked --python 3.13 --extra cpu` installs the published Git
 distribution, including `irodori_tts.training`, without a sibling checkout or an editable
 override. Docker also consumes this updated lock; an image build itself has not been tested.
 The startup guard recommends the same locked sync if an old installation remains.
 
-PEFT 0.19.1 and TorchAO 0.18.0 remain locked. A compatible PEFT version is still required
-for runtime LoRA adapters. The temporary PEFT 0.21.0 candidate passed the core LoRA checks,
-but that dependency correction is not applied. The server tests substitute synthesis and
-do not validate real adapter loading.
+PEFT 0.21.0 is now locked with the preserved TorchAO 0.18.0. Older PEFT dispatchers
+imported tensor classes removed by TorchAO 0.18, breaking LoRA setup and loading.
+The server explicitly declares `peft>=0.21.0,<0.22.0` so the fixed version is required
+even with published core revision `68f0ff6`, whose PEFT minimum predates this correction.
+The Git source/revision and all other locked package records remain unchanged; standard
+locked sync installs the compatible PEFT release without an editable override. The
+server's mocked API tests are supplemented by a real tiny-model adapter check when
+validating this dependency pair.
+
+After normal locked sync, all 155 server tests and Ruff lint/format passed with PEFT
+0.21.0 (Python 3.13.11, PyTorch 2.15.0, Transformers 5.12.1). A real tiny model under the
+installed published Git core saved and dynamically loaded a nonzero adapter, synthesized
+with it on CPU and MPS, reused it from cache, and restored the original base output when
+disabled. The codec boundary was substituted; no adapter-loading or sampling boundaries
+were mocked. Native sync required no additional changes. Locked sync dry-runs passed for
+Linux CPU/cu128/ROCm and Windows CPU/cu128; these are install plans, not platform
+execution. No released-model speech, full-scale training or Docker image build was run.
 
 To update the inference dependency again, publish the core revision first, run
 `uv lock --upgrade-package irodori-tts --python 3.13`, verify its nonWatermark origin and

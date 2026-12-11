@@ -30,6 +30,7 @@ Dependency versions:
 | PyTorch | `>=2.11.0,<2.16.0` | `2.15.0` |
 | TorchAudio | `>=2.11.0,<2.12.0` | `2.11.1` |
 | torchcodec | `>=1.0.0,<1.1.0` | `1.0.0` |
+| PEFT | `>=0.21.0,<0.22.0` | `0.21.0` |
 
 [TorchAudio 2.11 uses PyTorch's stable ABI](https://docs.pytorch.org/audio/stable/installation.html) and supports PyTorch 2.11 and later; it does not need to match PyTorch's minor version. [torchcodec 1.0 also supports PyTorch 2.11 and later](https://github.com/meta-pytorch/torchcodec#compatibility-with-torch-versions). torchao uses the `>=0.18.0,<0.19.0` range for backend extras.
 
@@ -116,10 +117,6 @@ The runtime selects the MeanFlow sampler automatically. Leave
 `IRODORI_DEFAULT_NUM_STEPS` unset to use the model default (RF: 40, MeanFlow: 4).
 Request-level `num_steps` overrides the server default.
 Inference-time CFG and Sway Sampling settings are ignored for MeanFlow checkpoints. The released MeanFlow model does not accept a Voice caption.
-
-### LoRA dependency limitation
-
-The server lock contains PEFT 0.19.1 with TorchAO 0.18.0. A compatible PEFT dependency is required for dynamic adapters. Use the current setup without a LoRA adapter; see [NOTES.md](NOTES.md#2026-12-11--v5-integration-and-release-order).
 
 ## Running
 
@@ -468,7 +465,7 @@ Common `irodori` options:
 
 Options of earlier versions that v5 no longer has (`caption`, `cfg_scale_caption`, `max_caption_len`, `cfg_scale`, and the `joint` guidance mode) are rejected with an error that names the replacement.
 
-Dynamic LoRA requires resolution of the [current dependency limitation](#lora-dependency-limitation). Loading is per runtime process. The first request for an adapter loads it into memory; later requests for the same adapter reuse the cached adapter. To run the base model after an adapter has been loaded, omit `lora_adapter` or set it to `null`, `"none"`, or `"base"`.
+Dynamic LoRA loading is per runtime process. The first request for an adapter loads it into memory; later requests for the same adapter reuse the cached adapter. To run the base model after an adapter has been loaded, omit `lora_adapter` or set it to `null`, `"none"`, or `"base"`.
 
 ### `POST /v1/audio/speech/duration`
 

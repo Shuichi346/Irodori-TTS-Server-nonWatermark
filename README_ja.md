@@ -30,6 +30,7 @@ Pythonの配布パッケージ名は `irodori-tts`、インポート名は `irod
 | PyTorch | `>=2.11.0,<2.16.0` | `2.15.0` |
 | TorchAudio | `>=2.11.0,<2.12.0` | `2.11.1` |
 | torchcodec | `>=1.0.0,<1.1.0` | `1.0.0` |
+| PEFT | `>=0.21.0,<0.22.0` | `0.21.0` |
 
 [TorchAudio 2.11はPyTorchの安定ABIを使用](https://docs.pytorch.org/audio/stable/installation.html)し、PyTorch 2.11以降に対応しています。PyTorchのマイナーバージョンにそろえる必要はありません。[torchcodec 1.0もPyTorch 2.11以降に対応](https://github.com/meta-pytorch/torchcodec#compatibility-with-torch-versions)しています。バックエンドのextraでは、torchaoに `>=0.18.0,<0.19.0` を指定しています。
 
@@ -111,10 +112,6 @@ IRODORI_HF_CHECKPOINT=Aratako/Irodori-TTS-v5-Small-MF
 ```
 
 ランタイムはMeanFlowサンプラーを自動選択します。`IRODORI_DEFAULT_NUM_STEPS` を未設定にすると、モデルの既定値（RF：40、MeanFlow：4）を使用します。リクエストの `num_steps` はサーバーの既定値より優先されます。MeanFlowチェックポイントでは、推論時のCFGとSway Samplingの設定は無視されます。公開済みのMeanFlowモデルはVoiceキャプションを受け付けません。
-
-### LoRAの依存関係の制限
-
-サーバーのロックはPEFT 0.19.1とTorchAO 0.18.0を含みます。動的アダプターには互換性のあるPEFTが必要なため、現在の構成ではLoRAアダプターを指定せず使用してください。詳細は [NOTES.md](NOTES.md#2026-12-11--v5-integration-and-release-order) を参照してください。
 
 ## 起動
 
@@ -443,7 +440,7 @@ Irodori固有のオプションの例：
 
 `caption`、`cfg_scale_caption`、`max_caption_len`、`cfg_scale`、`joint` ガイダンスは受け付けません。v5用フィールドを使用してください。
 
-動的LoRAには [現在の依存関係の制限](#loraの依存関係の制限) の解消が必要です。ランタイムのプロセスごとにロードし、同じアダプターを再利用します。ベースモデルを使う場合は `lora_adapter` を省略するか、`null`、`"none"`、`"base"` を指定します。
+動的LoRAはランタイムのプロセスごとにロードし、同じアダプターを再利用します。ベースモデルを使う場合は `lora_adapter` を省略するか、`null`、`"none"`、`"base"` を指定します。
 
 ### `POST /v1/audio/speech/duration`
 

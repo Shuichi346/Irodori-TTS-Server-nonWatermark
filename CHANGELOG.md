@@ -8,7 +8,11 @@
 - Set the default checkpoint to v5 Small and the default chunk threshold to 150 characters; removed compile options and rejected obsolete v4 request options.
 - Preserved watermark-free inference, Python 3.13, existing dependency ranges/backend sources, batching, and MPS cache release.
 - Added an explicit startup check for the v5 inference API with a standard locked-sync recovery command.
-- Locked the inference dependency to published nonWatermark v5 revision `68f0ff6`, preserving every other package version. Removed the required local editable workaround from both READMEs; the LoRA dependency limitation remains.
+- Locked the inference dependency to published nonWatermark v5 revision `68f0ff6`, preserving every other package version. Removed the required local editable workaround from both READMEs.
+
+### Fixed
+
+- Declared the PEFT 0.21-series requirement directly and locked 0.21.0, restoring adapter compatibility with TorchAO 0.18 without changing the inference Git revision or other package versions.
 
 ### Added
 

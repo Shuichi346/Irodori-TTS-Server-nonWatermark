@@ -9,6 +9,7 @@ dependencies = [
     "fastapi>=0.115.0",
     "huggingface-hub>=0.34.0",
     "irodori-tts @ git+https://github.com/Shuichi346/Irodori-TTS-nonWatermark.git",
+    "peft>=0.21.0,<0.22.0",
     "pydantic-settings>=2.6.0",
     "python-dotenv>=1.0.1",
     "python-multipart>=0.0.9",
